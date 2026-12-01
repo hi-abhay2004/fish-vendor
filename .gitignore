@@ -50,3 +50,7 @@ next-env.d.ts
 
 # brag demo video output (not app source)
 /brag-output/
+
+# stray local test uploads (real uploads go to Supabase Storage)
+/public/uploads/qr-*.png
+/public/uploads/fish-*.jpg
