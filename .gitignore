@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -39,3 +40,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local sqlite (app now uses Supabase Postgres)
+/prisma/*.db
+/prisma/*.db-journal
+
+# playwright test artifacts
+/.playwright-mcp/
+
+# brag demo video output (not app source)
+/brag-output/

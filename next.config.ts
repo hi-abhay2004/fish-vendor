@@ -4,8 +4,18 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  allowedDevOrigins: ["192.168.1.5"],
   experimental: {
     agentUpgrade: "security",
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "ncqawemhtuwtnmaduetg.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
+    ],
   },
   turbopack: {
     rules: {

@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Unit {
+  KG
+  PIECE
+}
+
+enum FishCategory {
+  SEA
+  RIVER
+  PRAWNS_CRAB
+}
+
+model Fish {
+  id            Int          @id @default(autoincrement())
+  name          String
+  imageUrl      String?
+  price         Float
+  unit          Unit         @default(KG)
+  category      FishCategory @default(SEA)
+  stockQty      Float        @default(0)
+  lowStockAt    Float        @default(5)
+  active        Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  saleItems     SaleItem[]
+}
+
+model Settings {
+  id         Int      @id @default(1)
+  shopName   String   @default("My Fish Shop")
+  upiId      String?
+  qrImageUrl String?
+  updatedAt  DateTime @updatedAt
+}
+
+model Vendor {
+  id             Int       @id @default(autoincrement())
+  name           String
+  phone          String
+  address        String?
+  openingBalance Float     @default(0)
+  reminderNote   String?
+  reminderDate   DateTime?
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  sales          Sale[]
+}
+
+model Sale {
+  id           Int        @id @default(autoincrement())
+  vendorId     Int
+  vendor       Vendor     @relation(fields: [vendorId], references: [id])
+  totalAmount  Float
+  paidAmount   Float
+  creditAmount Float
+  dueDate      DateTime?
+  createdAt    DateTime   @default(now())
+  items        SaleItem[]
+  payments     Payment[]
+}
+
+model SaleItem {
+  id        Int    @id @default(autoincrement())
+  saleId    Int
+  sale      Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  fishId    Int
+  fish      Fish   @relation(fields: [fishId], references: [id])
+  quantity  Float
+  unitPrice Float
+  subtotal  Float
+}
+
+model Payment {
+  id       Int      @id @default(autoincrement())
+  saleId   Int
+  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  amount   Float
+  method   String   @default("CASH")
+  paidAt   DateTime @default(now())
+  note     String?
+}
