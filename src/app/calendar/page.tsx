@@ -73,7 +73,7 @@ export default function CalendarPage() {
     <div className="space-y-4 pb-2">
       <PageHeader title="Calendar" subtitle="Credit due dates" />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
         <div className="rounded-xl border border-gray-100 bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
             <button

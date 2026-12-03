@@ -57,7 +57,7 @@ export default function SettingsPage() {
     <div className="space-y-4 pb-2">
       <PageHeader title="Settings" subtitle="Shop details & UPI" />
 
-      <form onSubmit={handleSave} className="-mt-3 space-y-4 px-4">
+      <form onSubmit={handleSave} className="mt-4 space-y-4 px-4">
         <div className="rounded-xl border border-gray-100 bg-white p-4 space-y-4">
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">Shop Name</label>

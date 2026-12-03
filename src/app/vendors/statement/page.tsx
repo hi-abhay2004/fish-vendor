@@ -91,7 +91,7 @@ export default function AllVendorsStatementPage() {
     <div className="space-y-4 pb-6">
       <PageHeader title="All Vendors" subtitle="Statement across every vendor" />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
         <div className="rounded-xl border border-gray-100 bg-white p-4">
           <p className="text-xs text-gray-500">Total pending from all vendors</p>
           <p className="text-2xl font-bold text-orange-600">₹{totalPending.toLocaleString("en-IN")}</p>

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import Loading from "@/components/Loading";
+import Avatar from "@/components/Avatar";
+import VendorForm from "@/components/VendorForm";
 
 type Payment = { id: number; amount: number; method: string; paidAt: string };
 type SaleItem = { id: number; quantity: number; unitPrice: number; subtotal: number; fish: { name: string; unit: string } };
@@ -22,6 +24,8 @@ type Vendor = {
   name: string;
   phone: string;
   address: string | null;
+  photoUrl: string | null;
+  isFavorite: boolean;
   reminderNote: string | null;
   reminderDate: string | null;
 };
@@ -38,6 +42,7 @@ export default function VendorLedgerClient({ id }: { id: string }) {
   const [data, setData] = useState<LedgerData | null>(null);
   const [payingFor, setPayingFor] = useState<Sale | null>(null);
   const [editingReminder, setEditingReminder] = useState(false);
+  const [editingVendor, setEditingVendor] = useState(false);
   const [showLedger, setShowLedger] = useState(false);
 
   const load = () => fetch(`/api/vendors/${id}/ledger`).then((r) => r.json()).then(setData);
@@ -45,6 +50,16 @@ export default function VendorLedgerClient({ id }: { id: string }) {
   useEffect(() => {
     load();
   }, [id]);
+
+  async function toggleFav() {
+    if (!data) return;
+    await fetch(`/api/vendors/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isFavorite: !data.vendor.isFavorite }),
+    });
+    load();
+  }
 
   if (!data) return <Loading />;
 
@@ -73,7 +88,30 @@ export default function VendorLedgerClient({ id }: { id: string }) {
     <div className="space-y-4 pb-2">
       <PageHeader title={data.vendor.name} subtitle={data.vendor.phone} />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
+        <div className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3">
+          <Avatar name={data.vendor.name} photoUrl={data.vendor.photoUrl} size={48} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-gray-900">{data.vendor.name}</p>
+            <p className="truncate text-sm text-gray-500">{data.vendor.address || data.vendor.phone}</p>
+          </div>
+          <button
+            onClick={toggleFav}
+            aria-label={data.vendor.isFavorite ? "Unpin vendor" : "Pin vendor"}
+            className="flex h-9 w-9 items-center justify-center"
+          >
+            <svg viewBox="0 0 24 24" className={`h-6 w-6 ${data.vendor.isFavorite ? "fill-amber-400 text-amber-400" : "fill-none text-gray-300"}`} stroke="currentColor" strokeWidth="1.8">
+              <path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8L12 3Z" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button
+            onClick={() => setEditingVendor(true)}
+            className="rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700"
+          >
+            Edit
+          </button>
+        </div>
+
         <div className="rounded-xl border border-gray-100 bg-white p-4">
           <p className="text-xs text-gray-500">Total Outstanding</p>
           <p className="text-2xl font-bold text-orange-600">₹{data.totalOutstanding.toLocaleString("en-IN")}</p>
@@ -187,6 +225,17 @@ export default function VendorLedgerClient({ id }: { id: string }) {
           onClose={() => setPayingFor(null)}
           onSaved={() => {
             setPayingFor(null);
+            load();
+          }}
+        />
+      )}
+
+      {editingVendor && (
+        <VendorForm
+          vendor={data.vendor}
+          onClose={() => setEditingVendor(false)}
+          onSaved={() => {
+            setEditingVendor(false);
             load();
           }}
         />

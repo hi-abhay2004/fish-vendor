@@ -5,16 +5,29 @@ export async function GET() {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const todaySales = await prisma.sale.findMany({
-    where: { createdAt: { gte: startOfDay } },
-  });
+  const [todaySales, allSales, vendorsWithOpeningBalance, lowStockFish] = await Promise.all([
+    prisma.sale.findMany({
+      where: { createdAt: { gte: startOfDay } },
+      select: { totalAmount: true },
+    }),
+    prisma.sale.findMany({
+      where: { creditAmount: { gt: 0 } },
+      select: {
+        vendorId: true,
+        totalAmount: true,
+        dueDate: true,
+        vendor: { select: { name: true, phone: true } },
+        payments: { select: { amount: true } },
+      },
+    }),
+    prisma.vendor.findMany({ where: { active: true, openingBalance: { gt: 0 } } }),
+    prisma.fish.findMany({
+      where: { active: true },
+      select: { id: true, name: true, stockQty: true, lowStockAt: true },
+    }),
+  ]);
   const todayTotal = Math.round(todaySales.reduce((s, sale) => s + sale.totalAmount, 0) * 100) / 100;
   const todayCount = todaySales.length;
-
-  const allSales = await prisma.sale.findMany({
-    where: { creditAmount: { gt: 0 } },
-    include: { vendor: true, payments: true },
-  });
 
   const now = new Date();
   let totalOutstanding = 0;
@@ -49,9 +62,6 @@ export async function GET() {
     }
   }
 
-  const vendorsWithOpeningBalance = await prisma.vendor.findMany({
-    where: { active: true, openingBalance: { gt: 0 } },
-  });
   for (const v of vendorsWithOpeningBalance) {
     totalOutstanding += v.openingBalance;
     const existing = vendorMap.get(v.id);
@@ -75,9 +85,6 @@ export async function GET() {
 
   const overdueVendors = pendingPayments.filter((v) => v.overdue);
 
-  const lowStockFish = await prisma.fish.findMany({
-    where: { active: true },
-  });
   const lowStock = lowStockFish
     .filter((f) => f.stockQty <= f.lowStockAt)
     .map((f) => ({ id: f.id, name: f.name, stockQty: Math.max(0, f.stockQty) }));

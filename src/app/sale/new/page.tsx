@@ -5,8 +5,16 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import Loading from "@/components/Loading";
+import Avatar from "@/components/Avatar";
 
-type Vendor = { id: number; name: string; phone: string; outstanding: number };
+type Vendor = {
+  id: number;
+  name: string;
+  phone: string;
+  photoUrl: string | null;
+  isFavorite: boolean;
+  outstanding: number;
+};
 type Category = "SEA" | "RIVER" | "PRAWNS_CRAB";
 type Fish = {
   id: number;
@@ -27,11 +35,12 @@ const FILTERS: { key: string; label: string }[] = [
 
 export default function NewSalePage() {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [vendorSearch, setVendorSearch] = useState("");
+  const [zoomFish, setZoomFish] = useState<Fish | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [fishList, setFishList] = useState<Fish[]>([]);
   const [vendor, setVendor] = useState<Vendor | null>(null);
-  const [pickingVendor, setPickingVendor] = useState(false);
   const [cart, setCart] = useState<Record<number, number>>({});
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
@@ -42,19 +51,36 @@ export default function NewSalePage() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/vendors")
-        .then((r) => r.json())
-        .then((v: Vendor[]) => {
-          setVendors(v);
-          if (v.length > 0) setVendor((cur) => cur ?? v[0]);
-        }),
-      fetch("/api/fish").then((r) => r.json()).then(setFishList),
-    ]).then(() => setLoading(false));
+  function resetAll() {
+    setStep(0);
+    setVendorSearch("");
+    setZoomFish(null);
+    setVendor(null);
+    setCart({});
+    setSearch("");
+    setFilter("ALL");
+    setPaidAmount("");
+    setPaymentMethod("CASH");
+    setSubmitting(false);
     const d = new Date();
     d.setDate(d.getDate() + 7);
     setDueDate(d.toISOString().slice(0, 10));
+  }
+
+  // Runs on mount AND whenever the page is re-shown (cacheComponents keeps state alive), so every visit starts fresh.
+  useEffect(() => {
+    resetAll();
+    setLoading(true);
+    let active = true;
+    Promise.all([
+      fetch("/api/vendors")
+        .then((r) => r.json())
+        .then((v: Vendor[]) => active && setVendors(v)),
+      fetch("/api/fish").then((r) => r.json()).then((f) => active && setFishList(f)),
+    ]).then(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
   }, []);
 
   const cartItems: CartItem[] = useMemo(
@@ -69,13 +95,13 @@ export default function NewSalePage() {
     () => Math.round(cartItems.reduce((s, c) => s + c.quantity * c.fish.price, 0) * 100) / 100,
     [cartItems],
   );
-  const credit = useMemo(
-    () => Math.max(0, Math.round((total - (parseFloat(paidAmount) || 0)) * 100) / 100),
-    [total, paidAmount],
-  );
+  const paid = Math.max(0, parseFloat(paidAmount) || 0);
+  const credit = Math.max(0, Math.round((total - paid) * 100) / 100);
+  const overpaid = paid > total;
 
   function setQty(fishId: number, qty: number) {
-    setCart((prev) => ({ ...prev, [fishId]: Math.max(0, qty) }));
+    const clean = Math.max(0, Math.round(qty * 100) / 100);
+    setCart((prev) => ({ ...prev, [fishId]: clean }));
   }
 
   const visibleFish = fishList.filter((f) => {
@@ -85,7 +111,8 @@ export default function NewSalePage() {
   });
 
   async function handleSubmit() {
-    if (!vendor || cartItems.length === 0) return;
+    if (!vendor || cartItems.length === 0 || submitting) return;
+    if (paid < 0 || paid > total) return;
     setSubmitting(true);
     const res = await fetch("/api/sales", {
       method: "POST",
@@ -93,13 +120,14 @@ export default function NewSalePage() {
       body: JSON.stringify({
         vendorId: vendor.id,
         items: cartItems.map((c) => ({ fishId: c.fish.id, quantity: c.quantity, unitPrice: c.fish.price })),
-        paidAmount: parseFloat(paidAmount) || 0,
+        paidAmount: paid,
         paymentMethod,
         dueDate: credit > 0 ? dueDate : null,
       }),
     });
     if (res.ok) {
       const sale = await res.json();
+      resetAll();
       router.push(`/sale/${sale.id}/invoice`);
     } else {
       setSubmitting(false);
@@ -107,11 +135,65 @@ export default function NewSalePage() {
     }
   }
 
+  if (step === 0) {
+    const q = vendorSearch.trim().toLowerCase();
+    const list = vendors.filter((v) => !q || v.name.toLowerCase().includes(q) || v.phone.includes(q));
+    return (
+      <div className="pb-6">
+        <PageHeader title="New Sale" subtitle="Step 1: choose the vendor" />
+        <div className="mt-4 space-y-3 px-4">
+          <input
+            value={vendorSearch}
+            onChange={(e) => setVendorSearch(e.target.value)}
+            placeholder="Search vendor by name or phone"
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5"
+          />
+          {loading ? (
+            <Loading />
+          ) : (
+            <ul className="space-y-2">
+              {list.map((v) => (
+                <li key={v.id}>
+                  <button
+                    onClick={() => {
+                      setVendor(v);
+                      setStep(1);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left active:bg-blue-50 ${
+                      vendor?.id === v.id ? "border-blue-500" : "border-gray-100"
+                    }`}
+                  >
+                    <Avatar name={v.name} photoUrl={v.photoUrl} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1 truncate font-semibold text-gray-900">
+                        {v.isFavorite && <span className="text-amber-400">★</span>}
+                        {v.name}
+                      </p>
+                      <p className="text-sm text-gray-500">{v.phone}</p>
+                    </div>
+                    {v.outstanding > 0 && (
+                      <p className="shrink-0 text-sm font-medium text-orange-600">₹{v.outstanding.toLocaleString("en-IN")}</p>
+                    )}
+                  </button>
+                </li>
+              ))}
+              {list.length === 0 && (
+                <p className="text-center text-sm text-gray-400">
+                  {vendors.length === 0 ? "No vendors yet. Add one from the Vendors tab." : "No vendor found."}
+                </p>
+              )}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (step === 2) {
     return (
       <div className="space-y-4 pb-2">
         <PageHeader title="Payment" subtitle={vendor?.name} />
-        <div className="-mt-3 space-y-4 px-4">
+        <div className="mt-4 space-y-4 px-4">
         <button onClick={() => setStep(1)} className="text-sm font-medium text-blue-700">
           ← Back
         </button>
@@ -119,6 +201,21 @@ export default function NewSalePage() {
         <div className="rounded-xl border border-gray-100 bg-white p-4">
           <p className="text-sm text-gray-500">Vendor</p>
           <p className="font-semibold text-gray-900">{vendor?.name}</p>
+          <ul className="mt-3 divide-y divide-gray-100 border-t border-gray-100">
+            {cartItems.map((c) => (
+              <li key={c.fish.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-gray-900">{c.fish.name}</p>
+                  <p className="text-xs text-gray-500">
+                    {c.quantity} {c.fish.unit === "KG" ? "kg" : "pc"} × ₹{c.fish.price.toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <span className="shrink-0 font-semibold text-gray-900">
+                  ₹{(Math.round(c.quantity * c.fish.price * 100) / 100).toLocaleString("en-IN")}
+                </span>
+              </li>
+            ))}
+          </ul>
           <div className="mt-2 flex items-center justify-between border-t border-gray-100 pt-2">
             <span className="text-gray-700">Total Amount</span>
             <span className="text-xl font-bold text-gray-900">₹{total.toLocaleString("en-IN")}</span>
@@ -132,10 +229,19 @@ export default function NewSalePage() {
             inputMode="decimal"
             step="0.01"
             value={paidAmount}
-            onChange={(e) => setPaidAmount(e.target.value)}
+            min="0"
+            max={total}
+            onKeyDown={(e) => {
+              if (e.key === "-" || e.key === "+" || e.key === "e" || e.key === "E") e.preventDefault();
+            }}
+            onChange={(e) => {
+              const v = e.target.value.replace(/-/g, "");
+              setPaidAmount(v);
+            }}
             placeholder="0"
             className="w-full rounded-lg border border-gray-300 px-3 py-3 text-lg"
           />
+          {overpaid && <p className="mt-1 text-sm text-red-600">Paid amount cannot exceed total ₹{total.toLocaleString("en-IN")}</p>}
           <div className="mt-2 flex gap-2">
             <button
               onClick={() => setPaidAmount(total.toString())}
@@ -152,7 +258,7 @@ export default function NewSalePage() {
           </div>
         </div>
 
-        {(parseFloat(paidAmount) || 0) > 0 && (
+        {paid > 0 && (
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">Paid Via</label>
             <div className="flex gap-2">
@@ -195,7 +301,7 @@ export default function NewSalePage() {
 
         <button
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || overpaid}
           className="w-full rounded-xl bg-blue-800 py-4 text-lg font-semibold text-white disabled:opacity-50 active:bg-blue-900"
         >
           {submitting ? "Saving…" : "Complete Sale"}
@@ -207,18 +313,18 @@ export default function NewSalePage() {
 
   return (
     <div className="pb-28">
-      <PageHeader title="New Sale" subtitle="Pick a vendor, then fish & quantity" />
-      <div className="-mt-3 space-y-3 px-4">
-        <button
-          onClick={() => setPickingVendor(true)}
-          className="flex w-full items-center justify-between rounded-xl border border-gray-100 bg-white p-3"
-        >
-          <div className="text-left">
-            <p className="text-xs text-gray-500">Vendor</p>
-            <p className="font-semibold text-gray-900">{vendor?.name ?? "Select vendor"}</p>
+      <PageHeader title="New Sale" subtitle="Step 2: add fish & quantity" />
+      <div className="mt-4 space-y-3 px-4">
+        <div className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3">
+          {vendor && <Avatar name={vendor.name} photoUrl={vendor.photoUrl} size={44} />}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-gray-500">Selling to</p>
+            <p className="truncate font-semibold text-gray-900">{vendor?.name}</p>
           </div>
-          <span className="text-sm font-medium text-blue-600">Change</span>
-        </button>
+          <button onClick={() => setStep(0)} className="text-sm font-medium text-blue-600">
+            Change
+          </button>
+        </div>
 
         <input
           value={search}
@@ -248,7 +354,6 @@ export default function NewSalePage() {
       <div className="space-y-2 px-4">
         {visibleFish.map((f) => {
           const qty = cart[f.id] || 0;
-          const step = f.unit === "KG" ? 0.5 : 1;
           return (
             <div
               key={f.id}
@@ -256,34 +361,23 @@ export default function NewSalePage() {
                 qty > 0 ? "border-blue-400" : "border-gray-200"
               }`}
             >
-              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+              <button
+                type="button"
+                onClick={() => f.imageUrl && setZoomFish(f)}
+                aria-label={`View ${f.name}`}
+                className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100"
+              >
                 {f.imageUrl ? (
                   <Image src={f.imageUrl} alt={f.name} fill sizes="48px" className="object-cover" />
                 ) : null}
-              </div>
+              </button>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-gray-900">{f.name}</p>
+                <p className="line-clamp-2 break-words font-semibold leading-tight text-gray-900">{f.name}</p>
                 <p className="text-xs text-gray-500">
                   ₹{f.price}/{f.unit === "KG" ? "kg" : "pc"}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  onClick={() => setQty(f.id, qty - step)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-lg font-bold text-gray-600"
-                >
-                  −
-                </button>
-                <span className="w-12 text-center text-sm font-semibold text-gray-900">
-                  {qty > 0 ? `${qty}${f.unit === "KG" ? "kg" : "pc"}` : "0"}
-                </span>
-                <button
-                  onClick={() => setQty(f.id, qty + step)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-lg font-bold text-blue-600"
-                >
-                  +
-                </button>
-              </div>
+              <QtyControl fish={f} qty={qty} onChange={(n) => setQty(f.id, n)} />
             </div>
           );
         })}
@@ -310,36 +404,77 @@ export default function NewSalePage() {
         </div>
       )}
 
-      {pickingVendor && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setPickingVendor(false)}>
-          <div
-            className="max-h-[70vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="mb-3 text-lg font-bold text-gray-900">Select Vendor</h2>
-            <div className="space-y-2">
-              {vendors.map((v) => (
-                <button
-                  key={v.id}
-                  onClick={() => {
-                    setVendor(v);
-                    setPickingVendor(false);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-xl border p-3 text-left ${
-                    vendor?.id === v.id ? "border-blue-500 bg-blue-50" : "border-gray-200 bg-white"
-                  }`}
-                >
-                  <div>
-                    <p className="font-semibold text-gray-900">{v.name}</p>
-                    <p className="text-sm text-gray-500">{v.phone}</p>
-                  </div>
-                  {v.outstanding > 0 && <p className="text-sm font-medium text-red-600">₹{v.outstanding}</p>}
-                </button>
-              ))}
+      {zoomFish && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6"
+          onClick={() => setZoomFish(null)}
+        >
+          {zoomFish.imageUrl && (
+            <div className="relative aspect-square w-full max-w-sm overflow-hidden rounded-2xl bg-white">
+              <Image src={zoomFish.imageUrl} alt={zoomFish.name} fill sizes="400px" className="object-cover" />
             </div>
-          </div>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+function QtyControl({ fish, qty, onChange }: { fish: Fish; qty: number; onChange: (n: number) => void }) {
+  const isKg = fish.unit === "KG";
+  const step = isKg ? 5 : 1;
+  const unit = isKg ? "kg" : "pc";
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+
+  function commit() {
+    const n = parseFloat(text);
+    if (!isNaN(n) && n >= 0) onChange(isKg ? n : Math.round(n));
+    setEditing(false);
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <button
+        onClick={() => onChange(qty - step)}
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-lg font-bold text-gray-600"
+      >
+        −
+      </button>
+      {editing ? (
+        <input
+          autoFocus
+          type="number"
+          inputMode="decimal"
+          step={isKg ? "0.01" : "1"}
+          min="0"
+          value={text}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (/^\d*\.?\d{0,2}$/.test(v)) setText(v);
+          }}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="w-16 rounded-md border border-blue-400 px-1 py-1 text-center text-sm font-semibold text-gray-900"
+        />
+      ) : (
+        <button
+          onClick={() => {
+            setText(qty > 0 ? String(qty) : "");
+            setEditing(true);
+          }}
+          aria-label="Enter quantity manually"
+          className="w-16 rounded-md border border-dashed border-gray-300 py-1 text-center text-sm font-semibold text-gray-900"
+        >
+          {qty > 0 ? `${qty}${unit}` : "0"}
+        </button>
+      )}
+      <button
+        onClick={() => onChange(qty + step)}
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-lg font-bold text-blue-600"
+      >
+        +
+      </button>
     </div>
   );
 }

@@ -59,7 +59,7 @@ export default function PaymentsPage() {
     <div className="space-y-4 pb-2">
       <PageHeader title="Payments" subtitle="What's come in, what's still due" />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
         <div className="flex gap-2">
           <button
             onClick={() => setTab("RECEIVED")}

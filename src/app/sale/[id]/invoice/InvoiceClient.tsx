@@ -120,7 +120,7 @@ export default function InvoiceClient({ id }: { id: string }) {
     <div className="space-y-4 pb-6">
       <PageHeader title="Invoice" subtitle={`#INV-${sale.id} · ${invoiceDate}`} />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
         <div className="rounded-xl border border-gray-100 bg-white p-4">
           <div className="flex items-start justify-between">
             <p className="font-bold text-gray-900">{sale.settings.shopName}</p>

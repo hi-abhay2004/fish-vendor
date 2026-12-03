@@ -10,7 +10,7 @@ export const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
 export const UPLOADS_BUCKET = "uploads";
 
 export async function uploadToStorage(file: File, prefix: string): Promise<string> {
-  const ext = file.name.split(".").pop() || "jpg";
+  const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[file.type] || "jpg";
   const filename = `${prefix}-${Date.now()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
 

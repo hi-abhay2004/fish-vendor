@@ -3,11 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { uploadToStorage } from "@/lib/supabase";
 
 export async function GET() {
-  const settings = await prisma.settings.upsert({
-    where: { id: 1 },
-    update: {},
-    create: { id: 1, shopName: "My Fish Shop" },
-  });
+  const settings =
+    (await prisma.settings.findUnique({ where: { id: 1 } })) ??
+    (await prisma.settings.create({ data: { id: 1, shopName: "My Fish Shop" } }));
   return NextResponse.json(settings);
 }
 

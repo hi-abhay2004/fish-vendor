@@ -47,7 +47,7 @@ export default function DashboardPage() {
     <div className="space-y-4 pb-2">
       <PageHeader title={shopName} subtitle={`Today · ${today}`} settingsLink />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
         <div className="rounded-2xl bg-gradient-to-br from-blue-700 to-blue-900 p-5 text-white shadow-lg shadow-blue-900/20">
           <div className="flex items-start justify-between">
             <div>
@@ -96,7 +96,7 @@ export default function DashboardPage() {
               <p className="text-sm font-semibold text-orange-700">
                 {data.lowStockCount} fish item{data.lowStockCount > 1 ? "s" : ""} running low
               </p>
-              <p className="text-xs text-orange-600">{data.lowStock.map((f) => f.name).join(", ")}</p>
+              <p className="text-xs text-orange-700">{data.lowStock.map((f) => f.name).join(", ")}</p>
             </div>
             <span className="shrink-0 text-sm font-medium text-orange-700 underline">View</span>
           </Link>
@@ -137,7 +137,7 @@ export default function DashboardPage() {
                     <p className="text-xs text-gray-500">{p.phone}</p>
                   </Link>
                   <div className="shrink-0 text-right">
-                    <p className="font-bold text-orange-600">₹{p.amount.toLocaleString("en-IN")}</p>
+                    <p className="font-bold text-orange-700">₹{p.amount.toLocaleString("en-IN")}</p>
                     {p.overdue ? (
                       <span className="inline-block rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">
                         Overdue

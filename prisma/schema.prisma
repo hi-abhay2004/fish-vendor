@@ -45,7 +45,9 @@ model Settings {
 model Vendor {
   id             Int       @id @default(autoincrement())
   name           String
-  phone          String
+  phone          String    @unique
+  photoUrl       String?
+  isFavorite     Boolean   @default(false)
   address        String?
   openingBalance Float     @default(0)
   reminderNote   String?

@@ -4,16 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import Loading from "@/components/Loading";
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
-}
+import Avatar from "@/components/Avatar";
+import VendorForm from "@/components/VendorForm";
 
 type Vendor = {
   id: number;
   name: string;
   phone: string;
+  photoUrl: string | null;
+  isFavorite: boolean;
   address: string | null;
   outstanding: number;
   overdue: boolean;
@@ -45,6 +44,20 @@ export default function VendorsPage() {
     load();
   }, []);
 
+  async function toggleFav(v: Vendor) {
+    setVendors((prev) =>
+      prev
+        .map((x) => (x.id === v.id ? { ...x, isFavorite: !x.isFavorite } : x))
+        .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.name.localeCompare(b.name)),
+    );
+    const res = await fetch(`/api/vendors/${v.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isFavorite: !v.isFavorite }),
+    });
+    if (!res.ok) load();
+  }
+
   const totalPending = vendors.reduce((s, v) => s + v.outstanding, 0);
 
   const visible = vendors.filter((v) => {
@@ -58,7 +71,7 @@ export default function VendorsPage() {
     <div className="space-y-4 pb-28">
       <PageHeader title="Vendors" subtitle="Who you sell to, and who owes what" />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
       <input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -102,14 +115,12 @@ export default function VendorsPage() {
       ) : (
       <ul className="space-y-2">
         {visible.map((v) => (
-          <li key={v.id}>
+          <li key={v.id} className="relative">
             <Link
               href={`/vendors/${v.id}`}
-              className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4"
+              className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 pl-11"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
-                {initials(v.name)}
-              </span>
+              <Avatar name={v.name} photoUrl={v.photoUrl} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold text-gray-900">{v.name}</p>
                 <p className="text-sm text-gray-500">{v.phone}</p>
@@ -138,6 +149,13 @@ export default function VendorsPage() {
                 )}
               </div>
             </Link>
+            <button
+              onClick={() => toggleFav(v)}
+              aria-label={v.isFavorite ? "Unpin vendor" : "Pin vendor"}
+              className="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center"
+            >
+              <StarIcon filled={v.isFavorite} />
+            </button>
           </li>
         ))}
       </ul>
@@ -168,92 +186,10 @@ export default function VendorsPage() {
   );
 }
 
-function VendorForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [openingBalance, setOpeningBalance] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    await fetch("/api/vendors", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, phone, address, openingBalance: parseFloat(openingBalance) || 0 }),
-    });
-    setSaving(false);
-    onSaved();
-  }
-
+function StarIcon({ filled }: { filled: boolean }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/40">
-      <form onSubmit={handleSubmit} className="w-full rounded-t-2xl bg-white p-5 space-y-4">
-        <h2 className="text-lg font-bold text-gray-900">Add Vendor</h2>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Vendor Name</label>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            className="w-full rounded-lg border border-gray-300 px-3 py-2.5"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Phone Number</label>
-          <input
-            type="tel"
-            inputMode="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            required
-            className="w-full rounded-lg border border-gray-300 px-3 py-2.5"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Address (optional)</label>
-          <input
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2.5"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Opening balance already owed (₹, optional)</label>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            value={openingBalance}
-            onChange={(e) => setOpeningBalance(e.target.value)}
-            placeholder="0"
-            className="w-full rounded-lg border border-gray-300 px-3 py-2.5"
-          />
-          <p className="mt-1 text-xs text-gray-400">If this vendor already owes you money from before using this app.</p>
-        </div>
-
-        <div className="flex gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-lg bg-gray-100 py-3 font-medium text-gray-700"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex-1 rounded-lg bg-blue-800 py-3 font-semibold text-white active:bg-blue-900 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save"}
-          </button>
-        </div>
-      </form>
-    </div>
+    <svg viewBox="0 0 24 24" className={`h-5 w-5 ${filled ? "fill-amber-400 text-amber-400" : "fill-none text-gray-300"}`} stroke="currentColor" strokeWidth="1.8">
+      <path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8L12 3Z" strokeLinejoin="round" />
+    </svg>
   );
 }

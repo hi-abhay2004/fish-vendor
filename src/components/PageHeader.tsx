@@ -30,6 +30,7 @@ export default function PageHeader({
       {settingsLink && (
         <Link
           href="/settings"
+          aria-label="Settings"
           className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/15"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">

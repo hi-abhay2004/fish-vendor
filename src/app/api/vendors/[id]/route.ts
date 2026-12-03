@@ -1,23 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseVendorForm, errorResponse } from "@/lib/vendorForm";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const vendorId = parseInt(id, 10);
-  const body = await req.json();
-  const name = body.name?.trim();
-  const phone = body.phone?.trim();
-  const address = body.address?.trim() || null;
-
-  if (!name || !phone) {
-    return NextResponse.json({ error: "Name and phone required" }, { status: 400 });
+  try {
+    const { id } = await params;
+    const vendorId = parseInt(id, 10);
+    const { name, phone, address, photoUrl, removePhoto } = await parseVendorForm(req, vendorId);
+    const vendor = await prisma.vendor.update({
+      where: { id: vendorId },
+      data: { name, phone, address, ...(photoUrl ? { photoUrl } : removePhoto ? { photoUrl: null } : {}) },
+    });
+    return NextResponse.json(vendor);
+  } catch (e) {
+    return errorResponse(e);
   }
-
-  const vendor = await prisma.vendor.update({
-    where: { id: vendorId },
-    data: { name, phone, address },
-  });
-  return NextResponse.json(vendor);
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +22,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const vendorId = parseInt(id, 10);
   const body = await req.json();
 
-  const data: { reminderNote?: string | null; reminderDate?: Date | null } = {};
+  const data: { reminderNote?: string | null; reminderDate?: Date | null; isFavorite?: boolean } = {};
+  if (typeof body.isFavorite === "boolean") data.isFavorite = body.isFavorite;
   if ("reminderNote" in body) data.reminderNote = body.reminderNote?.trim() || null;
   if ("reminderDate" in body) data.reminderDate = body.reminderDate ? new Date(body.reminderDate) : null;
 

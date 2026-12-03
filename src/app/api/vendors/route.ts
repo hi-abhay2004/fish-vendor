@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseVendorForm, errorResponse } from "@/lib/vendorForm";
 
 export async function GET() {
   const vendors = await prisma.vendor.findMany({
     where: { active: true },
-    orderBy: { name: "asc" },
+    orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
     include: {
       sales: {
         select: {
@@ -37,6 +38,8 @@ export async function GET() {
       id: v.id,
       name: v.name,
       phone: v.phone,
+      photoUrl: v.photoUrl,
+      isFavorite: v.isFavorite,
       address: v.address,
       outstanding: Math.round(outstanding * 100) / 100,
       overdue,
@@ -50,16 +53,14 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const name = body.name?.trim();
-  const phone = body.phone?.trim();
-  const address = body.address?.trim() || null;
-  const openingBalance = parseFloat(body.openingBalance) || 0;
-
-  if (!name || !phone) {
-    return NextResponse.json({ error: "Name and phone required" }, { status: 400 });
+  try {
+    const { name, phone, address, photoUrl, form } = await parseVendorForm(req);
+    const openingBalance = parseFloat((form.get("openingBalance") as string) || "") || 0;
+    const vendor = await prisma.vendor.create({
+      data: { name, phone, address, openingBalance, photoUrl: photoUrl ?? null },
+    });
+    return NextResponse.json(vendor, { status: 201 });
+  } catch (e) {
+    return errorResponse(e);
   }
-
-  const vendor = await prisma.vendor.create({ data: { name, phone, address, openingBalance } });
-  return NextResponse.json(vendor, { status: 201 });
 }

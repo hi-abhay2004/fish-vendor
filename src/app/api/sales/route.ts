@@ -18,12 +18,19 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const vendorId = parseInt(body.vendorId, 10);
   const items: IncomingItem[] = body.items || [];
-  const paidAmount = parseFloat(body.paidAmount) || 0;
+  const paidAmount = Math.round((parseFloat(body.paidAmount) || 0) * 100) / 100;
   const dueDate: string | null = body.dueDate || null;
   const paymentMethod: string = body.paymentMethod === "UPI" ? "UPI" : "CASH";
 
   if (!vendorId || items.length === 0) {
     return NextResponse.json({ error: "Vendor and at least one fish item required" }, { status: 400 });
+  }
+
+  if (
+    paidAmount < 0 ||
+    items.some((it) => !(it.quantity > 0) || !(it.unitPrice >= 0) || !Number.isInteger(it.fishId))
+  ) {
+    return NextResponse.json({ error: "Invalid quantity, price or paid amount" }, { status: 400 });
   }
 
   const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
@@ -39,6 +46,9 @@ export async function POST(req: NextRequest) {
   }));
 
   const totalAmount = Math.round(itemsWithSubtotal.reduce((sum, it) => sum + it.subtotal, 0) * 100) / 100;
+  if (paidAmount > totalAmount) {
+    return NextResponse.json({ error: "Paid amount cannot exceed total" }, { status: 400 });
+  }
   const creditAmount = Math.max(0, Math.round((totalAmount - paidAmount) * 100) / 100);
 
   const sale = await prisma.$transaction(async (tx) => {

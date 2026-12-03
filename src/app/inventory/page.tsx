@@ -69,7 +69,7 @@ export default function InventoryPage() {
     <div className="space-y-4 pb-28">
       <PageHeader title="Inventory" subtitle="Stock on hand, by fish" />
 
-      <div className="-mt-3 space-y-4 px-4">
+      <div className="mt-4 space-y-4 px-4">
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-xl border border-gray-100 bg-white p-4">
           <p className="text-xs text-gray-500">Total stock</p>
